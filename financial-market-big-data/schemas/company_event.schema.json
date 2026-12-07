@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CompanyEvent",
+  "description": "One annual (10-K) fundamentals record per company and fiscal year, from SEC EDGAR companyfacts.",
+  "type": "object",
+  "required": ["event_id", "company_id", "symbol", "event_timestamp", "source", "event_type", "fiscal_period"],
+  "properties": {
+    "event_id": {"type": "string", "minLength": 1},
+    "company_id": {"type": "string", "minLength": 1, "description": "SEC CIK, e.g. CIK0000320193"},
+    "symbol": {"type": "string", "minLength": 1},
+    "company_name": {"type": ["string", "null"]},
+    "event_timestamp": {"type": "string", "description": "filing date of the latest 10-K reporting this period (UTC)"},
+    "source": {"type": "string", "minLength": 1},
+    "event_type": {"type": "string", "minLength": 1},
+    "fiscal_period": {"type": "string", "minLength": 1, "description": "e.g. FY2026"},
+    "fiscal_year": {"type": ["integer", "null"]},
+    "period_end": {"type": ["string", "null"], "description": "last day of the fiscal year (YYYY-MM-DD)"},
+    "revenue": {"type": ["number", "null"], "description": "USD"},
+    "net_income": {"type": ["number", "null"], "description": "USD"},
+    "total_assets": {"type": ["number", "null"], "description": "USD, at period end"},
+    "equity": {"type": ["number", "null"], "description": "stockholders' equity, USD, at period end"},
+    "eps_diluted": {"type": ["number", "null"], "description": "diluted earnings per share, USD"}
+  }
+}

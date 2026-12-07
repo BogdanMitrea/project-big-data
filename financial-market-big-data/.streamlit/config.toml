@@ -1,0 +1,15 @@
+# Light, matte theme (no glow, no shadows). Extra styling lives in src/market_pipeline/dashboard/theme.py.
+[theme]
+base = "light"
+primaryColor = "#3F5E7A"
+backgroundColor = "#F5F4F0"
+secondaryBackgroundColor = "#ECEAE4"
+textColor = "#26272B"
+font = "sans serif"
+
+[client]
+toolbarMode = "viewer"
+showSidebarNavigation = false
+
+[browser]
+gatherUsageStats = false

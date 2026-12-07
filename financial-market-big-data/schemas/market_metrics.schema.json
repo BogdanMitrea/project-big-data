@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MarketMetrics",
+  "type": "object",
+  "required": ["symbol", "window_start", "window_end", "latest_price", "window_price_change_pct", "window_volume", "event_count", "anomaly_detected", "processing_timestamp"],
+  "properties": {
+    "symbol": {"type": "string", "minLength": 1},
+    "window_start": {"type": "string"},
+    "window_end": {"type": "string"},
+    "latest_price": {"type": "number"},
+    "window_price_change_pct": {"type": ["number", "null"]},
+    "window_volume": {"type": "number", "minimum": 0},
+    "event_count": {"type": "integer", "minimum": 1},
+    "anomaly_detected": {"type": "boolean"},
+    "processing_timestamp": {"type": "string"}
+  }
+}

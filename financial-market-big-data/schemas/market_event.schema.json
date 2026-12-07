@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MarketEvent",
+  "description": "Canonical market event. price_bar = a price observation / OHLCV bar, not an exchange trade.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["event_id", "symbol", "event_timestamp", "ingestion_timestamp", "source", "event_type", "price", "volume"],
+  "properties": {
+    "event_id": {"type": "string", "minLength": 1},
+    "symbol": {"type": "string", "minLength": 1},
+    "event_timestamp": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+    "ingestion_timestamp": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+    "source": {"type": "string", "minLength": 1},
+    "event_type": {"type": "string", "minLength": 1},
+    "price": {"type": "number", "exclusiveMinimum": 0},
+    "volume": {"type": "number", "minimum": 0},
+    "open": {"type": "number", "exclusiveMinimum": 0},
+    "high": {"type": "number", "exclusiveMinimum": 0},
+    "low": {"type": "number", "exclusiveMinimum": 0}
+  }
+}

@@ -1,0 +1,4 @@
+# Logging is configured in code (market_pipeline.common.logging): one JSON object per line.
+# LOG_LEVEL env var selects the level.
+format: json
+default_level: INFO

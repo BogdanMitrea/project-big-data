@@ -1,0 +1,44 @@
+# Non-secret defaults. Environment variables (see .env.example) override these.
+# Secrets (MinIO keys) have NO default and must come from the environment.
+kafka:
+  bootstrap_servers: localhost:9094
+  market_topic: market-events
+  market_topic_partitions: 3
+  dead_letter_topic: market-events-invalid
+  live_topic: market-events-live          # delayed Yahoo 1m bars (separate from the daily replay)
+
+minio:
+  endpoint: http://localhost:9000
+  bucket: market-data
+
+redis:
+  host: localhost
+  port: 6379
+  live_db: 1                              # Redis DB used by the delayed-live streaming instance
+
+data:
+  symbols: [AAPL, MSFT, GOOGL, AMZN, NVDA, META, TSLA, JPM, XOM, SPY]
+  history_years: 5
+  historical_path: data/input/historical_daily.parquet
+  sample_path: data/sample/sample_daily.parquet
+
+live:
+  poll_seconds: 60
+  backfill_bars: 120   # per symbol on start-up, so a demo outside trading hours still has data
+
+company:                                # SEC EDGAR annual fundamentals (10-K), third data source
+  user_agent: market-pipeline-student-project admin@example.org   # set SEC_USER_AGENT to your own name + contact
+  fundamentals_path: data/input/company_fundamentals.parquet
+  years: 6                                # fiscal years kept per company
+
+replay:
+  events_per_second: 200
+  max_events: null
+
+analytics:
+  volatility_window: 20
+  volatility_min_periods: 10
+  stream_window_seconds: 604800   # event-time tumbling window (7 days; daily bars => ~5 bars per window)
+  anomaly_volume_multiplier: 3.0  # bar volume > multiplier * mean(previous baseline bars)
+  anomaly_baseline_events: 20     # baseline = previous N bars of the same symbol (same interval)
+  anomaly_min_baseline: 10        # no anomaly decision until this many baseline bars exist

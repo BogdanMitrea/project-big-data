@@ -1,0 +1,65 @@
+{
+  "experiment_id": "recovery-20261012T002322Z",
+  "timestamp": "2026-10-12T00:23:22.031101+00:00",
+  "dataset_version": "3733d3fe5f50",
+  "event_rate": 1000,
+  "event_count": 5000,
+  "kafka_partition_count": 3,
+  "variable": "restart_streaming_processor",
+  "spark_configuration": {
+    "master": "local[*]",
+    "state_partitions": 4,
+    "trigger_seconds": 1.0,
+    "max_offsets_per_trigger": 20000,
+    "checkpoint": "docker volume spark-checkpoints"
+  },
+  "execution_duration_seconds": 201.7,
+  "results_file": "recovery-20261012T002322Z.json",
+  "results": [
+    {
+      "repeat": 0,
+      "events": 5000,
+      "events_per_second": 1000,
+      "kill_signal": "SIGKILL",
+      "results_written_at_kill": 2210,
+      "downtime_seconds": 2.21,
+      "restart_duration_seconds": 3.21,
+      "recovery_duration_seconds": 6.22,
+      "unique_results": 5000,
+      "missing_results": 0,
+      "sink_writes_total": 5000,
+      "duplicate_results": 0,
+      "final_state_matches_uninterrupted_computation": true
+    },
+    {
+      "repeat": 1,
+      "events": 5000,
+      "events_per_second": 1000,
+      "kill_signal": "SIGKILL",
+      "results_written_at_kill": 2244,
+      "downtime_seconds": 2.22,
+      "restart_duration_seconds": 3.08,
+      "recovery_duration_seconds": 6.88,
+      "unique_results": 5000,
+      "missing_results": 0,
+      "sink_writes_total": 5000,
+      "duplicate_results": 0,
+      "final_state_matches_uninterrupted_computation": true
+    },
+    {
+      "repeat": 2,
+      "events": 5000,
+      "events_per_second": 1000,
+      "kill_signal": "SIGKILL",
+      "results_written_at_kill": 2320,
+      "downtime_seconds": 2.12,
+      "restart_duration_seconds": 3.08,
+      "recovery_duration_seconds": 6.66,
+      "unique_results": 5000,
+      "missing_results": 0,
+      "sink_writes_total": 5000,
+      "duplicate_results": 0,
+      "final_state_matches_uninterrupted_computation": true
+    }
+  ]
+}

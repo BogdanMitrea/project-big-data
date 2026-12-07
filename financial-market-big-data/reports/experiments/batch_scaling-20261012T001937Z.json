@@ -1,0 +1,172 @@
+{
+  "experiment_id": "batch_scaling-20261012T001937Z",
+  "timestamp": "2026-10-12T00:19:37.404435+00:00",
+  "dataset_version": "3733d3fe5f50",
+  "event_rate": null,
+  "event_count": "sweep: 2,600..1,300,000 rows",
+  "kafka_partition_count": null,
+  "variable": "historical_dataset_size",
+  "repeats": 2,
+  "note": "Synthetic data (seed 7), local file I/O; each measurement runs in a fresh process, wall time includes Spark startup; CPU and peak RSS are sampled from /proc for the Spark JVM. The last row uses 50 symbols so pairwise correlation (O(symbols^2) pairs) grows too",
+  "spark_configuration": {
+    "master": "local[*]",
+    "state_partitions": 4,
+    "trigger_seconds": 0.5,
+    "max_offsets_per_trigger": 20000,
+    "shuffle_partitions_batch": 8
+  },
+  "execution_duration_seconds": 79.1,
+  "results_file": "batch_scaling-20261012T001937Z.json",
+  "results": [
+    {
+      "input_rows": 2600,
+      "symbols": 10,
+      "days_per_symbol": 260,
+      "repeat": 0,
+      "execution_seconds": 4.39,
+      "cpu_seconds": 10.2,
+      "cpu_cores_avg": 2.33,
+      "max_rss_mb_children": 638.0,
+      "outputs": {
+        "daily_metrics": 2600,
+        "risk_summary": 10,
+        "correlations": 45
+      }
+    },
+    {
+      "input_rows": 2600,
+      "symbols": 10,
+      "days_per_symbol": 260,
+      "repeat": 1,
+      "execution_seconds": 3.87,
+      "cpu_seconds": 10.1,
+      "cpu_cores_avg": 2.61,
+      "max_rss_mb_children": 632.0,
+      "outputs": {
+        "daily_metrics": 2600,
+        "risk_summary": 10,
+        "correlations": 45
+      }
+    },
+    {
+      "input_rows": 13000,
+      "symbols": 10,
+      "days_per_symbol": 1300,
+      "repeat": 0,
+      "execution_seconds": 4.36,
+      "cpu_seconds": 10.9,
+      "cpu_cores_avg": 2.49,
+      "max_rss_mb_children": 557.0,
+      "outputs": {
+        "daily_metrics": 13000,
+        "risk_summary": 10,
+        "correlations": 45
+      }
+    },
+    {
+      "input_rows": 13000,
+      "symbols": 10,
+      "days_per_symbol": 1300,
+      "repeat": 1,
+      "execution_seconds": 4.36,
+      "cpu_seconds": 11.7,
+      "cpu_cores_avg": 2.69,
+      "max_rss_mb_children": 496.0,
+      "outputs": {
+        "daily_metrics": 13000,
+        "risk_summary": 10,
+        "correlations": 45
+      }
+    },
+    {
+      "input_rows": 65000,
+      "symbols": 10,
+      "days_per_symbol": 6500,
+      "repeat": 0,
+      "execution_seconds": 4.87,
+      "cpu_seconds": 12.7,
+      "cpu_cores_avg": 2.61,
+      "max_rss_mb_children": 786.0,
+      "outputs": {
+        "daily_metrics": 65000,
+        "risk_summary": 10,
+        "correlations": 45
+      }
+    },
+    {
+      "input_rows": 65000,
+      "symbols": 10,
+      "days_per_symbol": 6500,
+      "repeat": 1,
+      "execution_seconds": 4.87,
+      "cpu_seconds": 13.0,
+      "cpu_cores_avg": 2.67,
+      "max_rss_mb_children": 567.0,
+      "outputs": {
+        "daily_metrics": 65000,
+        "risk_summary": 10,
+        "correlations": 45
+      }
+    },
+    {
+      "input_rows": 260000,
+      "symbols": 10,
+      "days_per_symbol": 26000,
+      "repeat": 0,
+      "execution_seconds": 7.38,
+      "cpu_seconds": 19.7,
+      "cpu_cores_avg": 2.67,
+      "max_rss_mb_children": 758.0,
+      "outputs": {
+        "daily_metrics": 260000,
+        "risk_summary": 10,
+        "correlations": 45
+      }
+    },
+    {
+      "input_rows": 260000,
+      "symbols": 10,
+      "days_per_symbol": 26000,
+      "repeat": 1,
+      "execution_seconds": 6.87,
+      "cpu_seconds": 19.3,
+      "cpu_cores_avg": 2.8,
+      "max_rss_mb_children": 749.0,
+      "outputs": {
+        "daily_metrics": 260000,
+        "risk_summary": 10,
+        "correlations": 45
+      }
+    },
+    {
+      "input_rows": 1300000,
+      "symbols": 50,
+      "days_per_symbol": 26000,
+      "repeat": 0,
+      "execution_seconds": 12.38,
+      "cpu_seconds": 32.1,
+      "cpu_cores_avg": 2.6,
+      "max_rss_mb_children": 1424.0,
+      "outputs": {
+        "daily_metrics": 1300000,
+        "risk_summary": 50,
+        "correlations": 1225
+      }
+    },
+    {
+      "input_rows": 1300000,
+      "symbols": 50,
+      "days_per_symbol": 26000,
+      "repeat": 1,
+      "execution_seconds": 11.98,
+      "cpu_seconds": 31.1,
+      "cpu_cores_avg": 2.6,
+      "max_rss_mb_children": 1423.0,
+      "outputs": {
+        "daily_metrics": 1300000,
+        "risk_summary": 50,
+        "correlations": 1225
+      }
+    }
+  ]
+}

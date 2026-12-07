@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "market-pipeline"
+version = "0.1.0"
+description = "Financial Market Intelligence: real-time and historical Big Data analytics platform"
+requires-python = ">=3.10"
+dependencies = [
+    "pyyaml==6.0.2",
+    "jsonschema==4.23.0",
+    "pandas==2.2.3",
+    "pyarrow==17.0.0",
+    "numpy==1.26.4",
+    "yfinance==0.2.66",
+    "kafka-python==2.0.2",
+    "redis==5.2.1",
+    "boto3==1.35.99",
+]
+
+[project.optional-dependencies]
+spark = ["pyspark==3.5.3"]
+dashboard = ["streamlit==1.41.1", "altair==5.5.0"]
+dev = ["pytest==8.3.4", "pytest-cov==6.0.0", "fakeredis==2.26.2", "matplotlib==3.9.4"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+markers = [
+    "integration: needs running Docker services (kafka, minio, redis)",
+    "acceptance: end-to-end test across all services",
+]

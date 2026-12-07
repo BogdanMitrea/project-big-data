@@ -1,0 +1,230 @@
+# Infrastructure + application services. Images are pinned (no floating tags).
+# Credentials come from .env (see .env.example); there are no defaults for secrets.
+name: market
+
+x-app: &app
+  build: {context: ., dockerfile: docker/app.Dockerfile}
+  image: market-app:1.0
+  env_file: .env
+  environment: &app-env
+    KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    MINIO_ENDPOINT: http://minio:9000
+    REDIS_HOST: redis
+    PROJECT_ROOT: /app
+  volumes:
+    - ./data:/app/data
+
+x-spark: &spark
+  build: {context: ., dockerfile: docker/spark.Dockerfile}
+  image: market-spark:1.0
+  env_file: .env
+  environment: *app-env
+
+services:
+  kafka:
+    image: apache/kafka:3.8.1
+    hostname: kafka
+    ports: ["9094:9094"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
+      # The image defaults to /tmp/kafka-logs, which is NOT the volume: point data at the mounted volume and keep a
+      # fixed cluster id so the stored KRaft metadata is reused after the container is recreated.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  # NOTE: MinIO stopped publishing images/binaries (Docker Hub, Quay, dl.min.io archive return
+  # 404/410). bitnamilegacy/minio is a frozen, unmaintained packaging of the same MinIO server
+  # (2024.12.18). Acceptable for a local, single-user project; see docs/deployment.md.
+  minio:
+    image: bitnamilegacy/minio:2024.12.18
+    ports: ["9000:9000", "9001:9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?set MINIO_ACCESS_KEY in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY in .env}
+      MINIO_DEFAULT_BUCKETS: ${MINIO_BUCKET:-market-data}
+    volumes: [minio-data:/bitnami/minio/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9000/minio/health/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  redis:
+    image: redis:7.4.1-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ---- one-shot / long-running application processes (profile "app") ----
+  topics-init:
+    <<: *app
+    profiles: ["app", "live"]
+    depends_on: {kafka: {condition: service_healthy}}
+    restart: "no"
+    command: ["python", "scripts/create_kafka_topics.py"]
+
+  raw-archiver:
+    <<: *app
+    profiles: ["app"]
+    depends_on:
+      topics-init: {condition: service_completed_successfully}
+      minio: {condition: service_healthy}
+    restart: unless-stopped
+    stop_grace_period: 20s
+    command: ["python", "scripts/run_raw_archiver.py"]
+
+  dashboard:
+    <<: *app
+    profiles: ["app"]
+    depends_on:
+      redis: {condition: service_healthy}
+      minio: {condition: service_healthy}
+    ports: ["8501:8501"]
+    restart: unless-stopped
+    command: ["streamlit", "run", "src/market_pipeline/dashboard/app.py", "--server.port=8501",
+              "--server.address=0.0.0.0", "--server.headless=true", "--browser.gatherUsageStats=false"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8501/_stcore/health').status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  streaming-job:
+    <<: *spark
+    profiles: ["app"]
+    depends_on:
+      topics-init: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    environment:
+      <<: *app-env
+      CHECKPOINT_DIR: /checkpoints/streaming
+    volumes: [spark-checkpoints:/checkpoints]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    command: ["python3", "scripts/run_streaming_job.py"]
+    healthcheck:   # heartbeat key is refreshed every 10 s with a 300 s TTL => TTL > 280 means "alive in the last 20 s"
+      test: ["CMD", "python3", "-c", "import redis,sys; r=redis.Redis(host='redis'); sys.exit(0 if r.ttl('pipeline:health')>280 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+  # ---- control plane: the dashboard queues jobs in Redis, these workers run them (no make/docker needed) ----
+  ops-worker:            # autopilot + replays, SEC EDGAR loads and the delayed Yahoo feed (toggled in the dashboard)
+    <<: *app
+    profiles: ["app"]
+    environment:
+      <<: *app-env
+      AUTOPILOT: ${AUTOPILOT:-1}   # 0 = only act on requests (tests and experiments)
+    depends_on:
+      topics-init: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    restart: unless-stopped
+    stop_grace_period: 15s
+    command: ["python", "-m", "market_pipeline.control.ops_worker"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import redis,sys; sys.exit(0 if redis.Redis(host='redis').exists('control:worker:ops') else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+
+  batch-worker:          # PySpark batch job on request; Spark starts only while a job runs
+    <<: *spark
+    profiles: ["app"]
+    depends_on:
+      minio: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    restart: unless-stopped
+    command: ["python3", "-m", "market_pipeline.control.batch_worker"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import redis,sys; sys.exit(0 if redis.Redis(host='redis').exists('control:worker:batch') else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+
+  # ---- delayed "live" path: Yahoo 1m bars (published by ops-worker) -> own topic -> own streaming instance -> Redis DB 1
+  streaming-live:
+    <<: *spark
+    profiles: ["app"]
+    depends_on:
+      topics-init: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    environment:
+      <<: *app-env
+      MARKET_TOPIC: market-events-live
+      DEAD_LETTER_TOPIC: market-events-live-invalid
+      REDIS_DB: "1"
+      STREAM_WINDOW_SECONDS: "1800"
+      CHECKPOINT_DIR: /checkpoints/streaming-live
+    volumes: [spark-checkpoints:/checkpoints]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    command: ["python3", "scripts/run_streaming_job.py"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import redis,sys; r=redis.Redis(host='redis', db=1); sys.exit(0 if r.ttl('pipeline:health')>280 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+  replay:
+    <<: *app
+    profiles: ["tools"]
+    volumes:
+      - ./data:/app/data
+    command: ["python", "scripts/replay_market_data.py"]
+
+  batch-job:
+    <<: *spark
+    profiles: ["tools"]
+    depends_on: {minio: {condition: service_healthy}}
+    command: ["python3", "scripts/run_batch_job.py"]
+
+  experiments:
+    <<: *spark
+    profiles: ["tools"]
+    depends_on: {kafka: {condition: service_healthy}, redis: {condition: service_healthy}}
+    volumes: [./reports:/app/reports, ./data/input:/app/data/input]
+    environment:
+      <<: *app-env
+      HISTORICAL_DATA_PATH: /app/data/input/historical_daily.parquet
+    command: ["python3", "scripts/run_experiments.py", "all"]
+
+  spark-tests:
+    <<: *spark
+    profiles: ["tools"]
+    command: ["python3", "-m", "pytest", "tests/unit", "-q", "-p", "no:cacheprovider"]
+
+volumes:
+  spark-checkpoints:
+  kafka-data:
+  minio-data:
+  redis-data:
