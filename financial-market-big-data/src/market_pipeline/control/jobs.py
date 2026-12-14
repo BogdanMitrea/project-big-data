@@ -8,7 +8,8 @@ Keys
   control:live:desired          STR   "on" / "off": desired state of the delayed Yahoo feed
   control:streaming:reset       STR   (in the streaming instance's own Redis DB) request to reset that instance
 
-Jobs: "replay", "company" (SEC EDGAR fundamentals) and "live" run in the ops worker (app image); "batch" runs in the batch worker (Spark image).
+Jobs: "replay", "topup" (new daily bars from Yahoo), "company" (SEC EDGAR fundamentals) and "live" run in the
+ops worker (app image); "batch" runs in the batch worker (Spark image).
 Only one instance of each job can be queued or running at a time.
 """
 from __future__ import annotations
@@ -17,7 +18,7 @@ import json
 import time
 from datetime import datetime, timezone
 
-JOB_WORKER = {"replay": "ops", "company": "ops", "batch": "batch"}
+JOB_WORKER = {"replay": "ops", "topup": "ops", "company": "ops", "batch": "batch"}
 ACTIVE = ("queued", "running")
 WORKER_TTL = 30
 RESET_KEY = "control:streaming:reset"

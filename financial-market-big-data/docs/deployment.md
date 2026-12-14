@@ -86,9 +86,17 @@ the system every 5 s and submits the same jobs as the manual controls:
 |---|---|---|
 | no company financials in MinIO `reference/` | load SEC EDGAR fundamentals (local copy if offline) | `ops-worker` |
 | replay stream has no live results (fresh start, or Redis expired them after 24 h) and its streaming job is up | reset the stream, then replay the saved history at 1,000 events/s (sample dataset if the real one is missing) | `ops-worker` + `streaming-job` |
-| a replay or company load finished since the last batch run (after 10 s for the archiver to flush), or no batch results exist | Spark batch job | `batch-worker` |
+| the real daily history is saved and was not checked in the last 6 hours (and no replay is running) | daily top-up: fetch the trading days that closed since the last saved bar, append them to `data/input/historical_daily.parquet` and publish only those bars to `market-events` | `ops-worker` |
+| a replay, a top-up that added bars or a company load finished since the last batch run (after 10 s for the archiver to flush), or no batch results exist | Spark batch job | `batch-worker` |
 
-Failed attempts are retried at most every 10 minutes. The left panel of the dashboard shows the state of each job.
+Failed attempts are retried at most every 10 minutes.
+
+The daily top-up keeps the batch layer current without downloading everything again. A bar counts only once it is
+final (from 22:00 UTC on its trading day). It re-fetches the last 10 saved days as well: Yahoo's prices are adjusted
+for splits and dividends as of the download day, so if those days no longer match the saved closes (more than 1%
+apart), that symbol's whole history is downloaded again and republished. The batch job keeps the newest copy of each
+event, so the new price scale replaces the old one and returns never jump across a split. The file is replaced
+atomically, and only after the bars were published, so a failed top-up simply retries the same days. The left panel of the dashboard shows the state of each job.
 The dashboard only writes requests to Redis (`control:*` keys, see `src/market_pipeline/control/jobs.py`); the workers
 run them and report progress back.
 

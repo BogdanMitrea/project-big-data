@@ -47,7 +47,7 @@ checkpoints), so raw-data retention does not depend on the lifecycle of the stre
 
 ## Components (all under `src/market_pipeline/`)
 
-- `sources/` — `historical_source` (download, normalize, validate, persist, synthetic sample), `replay_source` (bars → canonical
+- `sources/` — `historical_source` (download, normalize, validate, persist, daily top-up, synthetic sample), `replay_source` (bars → canonical
   events, deterministic order and ids), `live_source` (polls delayed Yahoo 1-minute bars; emits only new, complete bars).
   `company_source` (SEC EDGAR companyfacts → one record per company and fiscal year from 10-K filings; latest filing wins).
 - `ingestion/` — `company_loader` (validate EDGAR records, local cache, write to MinIO `reference/`), `event_validator` (JSON-Schema + finiteness checks, duplicate detector), `kafka_producer` (validate → publish or dead-letter, rate control, metrics).

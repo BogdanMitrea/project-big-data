@@ -19,6 +19,7 @@ STATUS_STATE = {"queued": "warn", "running": "ok", "starting": "warn", "succeede
                 "cancelled": "idle", "stopped": "idle"}
 ACTIVITY = (("company", "Company financials", "Waiting to load from SEC EDGAR"),
             ("replay", "Market stream", "Waiting to stream the saved history"),
+            ("topup", "New trading days", "Checks Yahoo for new daily bars every 6 hours"),
             ("batch", "Historical analytics", "Waiting for data"))
 
 
@@ -50,8 +51,9 @@ def render(settings) -> None:
         _status("Redis is not reachable. Start the stack first.", "bad")
         return
     st.markdown('<div class="mi-title" style="font-size:1.1rem">Pipeline</div>'
-                '<div class="mi-note">Runs by itself: loads company financials, streams the saved market history and '
-                "recomputes the analytics whenever new data arrives.</div>", unsafe_allow_html=True)
+                '<div class="mi-note">Runs by itself: loads company financials, streams the saved market history, '
+                "adds each new trading day and recomputes the analytics whenever new data arrives.</div>",
+                unsafe_allow_html=True)
     _activity(b)
     st.divider()
     _live(b)
@@ -60,7 +62,8 @@ def render(settings) -> None:
 
 
 def _activity(b: JobBoard) -> None:
-    workers = {"company": b.worker_alive("ops"), "replay": b.worker_alive("ops"), "batch": b.worker_alive("batch")}
+    ops = b.worker_alive("ops")
+    workers = {"company": ops, "replay": ops, "topup": ops, "batch": b.worker_alive("batch")}
     for job, label, waiting in ACTIVITY:
         j = b.get(job)
         status = j.get("status")

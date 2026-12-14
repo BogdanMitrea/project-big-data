@@ -71,7 +71,8 @@ open http://localhost:8501      # dashboard   (MinIO console: http://localhost:9
 ```
 
 **After `up` nothing else is needed.** The ops worker's autopilot loads the SEC company financials, streams the saved
-history through Kafka (resetting the live results first) and runs the Spark batch job whenever new data has arrived.
+history through Kafka (resetting the live results first), adds each new trading day from Yahoo (checked every 6 hours)
+and runs the Spark batch job whenever new data has arrived.
 The dashboard's left panel shows what it is doing; the only choice left to the user is the delayed Yahoo feed (a toggle).
 Manual controls (replay at a chosen speed, recompute, reload SEC) sit in a collapsed section of the panel, and `make replay`,
 `make batch`, `make company` still work. Set `AUTOPILOT=0` to switch the automation off; see

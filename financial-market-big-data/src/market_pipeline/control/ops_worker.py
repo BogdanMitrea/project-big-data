@@ -1,5 +1,5 @@
-"""Ops worker (app image): runs replays, company-data loads and the delayed Yahoo feed, and the autopilot
-that starts them automatically (see control/autopilot.py).
+"""Ops worker (app image): runs replays, the daily top-up, company-data loads and the delayed Yahoo feed,
+and the autopilot that starts them automatically (see control/autopilot.py).
 
     python -m market_pipeline.control.ops_worker
 
@@ -97,6 +97,47 @@ def run_company(board: JobBoard, settings: Settings, params: dict) -> None:
                                          f"companies {origin}.{skipped}")
 
 
+def run_topup(board: JobBoard, settings: Settings, params: dict) -> None:
+    """Append the trading days that closed since the real daily history was saved, and stream only those."""
+    import pandas as pd
+
+    from market_pipeline.ingestion.kafka_producer import MarketEventPublisher
+    from market_pipeline.sources.historical_source import fetch_daily, load_dataset, save_dataset, top_up
+    from market_pipeline.sources.replay_source import ReplaySource
+
+    path = settings.data.historical_path
+    if not path.exists():
+        board.finish("topup", "failed", f"{DATASETS['historical']} not found ({path.name}). "
+                                        "Download it once with `python dev.py data`.")
+        return
+    board.start("topup", "Checking Yahoo for new daily bars…")
+    r = top_up(load_dataset(path), settings.data.symbols, fetch_daily, pd.Timestamp.now(tz="UTC"),
+               settings.data.history_years)
+    last_day = r.data["timestamp"].max().date().isoformat() if not r.data.empty else "none"
+    if r.publish.empty:
+        board.finish("topup", "succeeded", f"Up to date: last trading day {last_day}.")
+        return
+    # publish first, save second: if publishing fails, the next top-up simply tries the same days again
+    src = ReplaySource(r.publish)
+    pub = MarketEventPublisher(settings.kafka)
+    try:
+        stats = pub.publish_stream(src.events(), None)
+    finally:
+        pub.close()
+    if stats.get("send_errors"):
+        board.finish("topup", "failed", f"{stats['send_errors']} events could not be sent to Kafka.")
+        return
+    save_dataset(r.data, path)
+    board.progress("topup", len(src))  # > 0 marks new data for the autopilot's batch decision
+    days = sorted({t.date().isoformat() for t in r.publish["timestamp"]})
+    msg = f"Added {r.new_rows:,} bars, up to {last_day}." if r.new_rows else "No new trading days."
+    if r.restated:
+        msg += f" Prices restated after a split or dividend: {', '.join(r.restated)}."
+    log.info("daily top-up", extra={"new_rows": r.new_rows, "published": len(src), "days": days[-5:],
+                                    "restated": r.restated})
+    board.finish("topup", "succeeded", msg)
+
+
 class LiveFeed(threading.Thread):
     """Polls Yahoo 1-minute bars (delayed ~15 min) into the live topic until stopped."""
 
@@ -189,7 +230,7 @@ def _safe(job: str, board: JobBoard, settings: Settings, params: dict) -> None:
         board.finish(job, "failed", f"Failed: {str(exc)[:300]}")
 
 
-HANDLERS = {"replay": run_replay, "company": run_company}
+HANDLERS = {"replay": run_replay, "company": run_company, "topup": run_topup}
 
 
 if __name__ == "__main__":

@@ -124,4 +124,75 @@ def test_batch_uses_real_data_when_downloaded_even_after_a_sample_replay(env, tm
     board.finish("replay", "succeeded", "done")
     clock["t"] = datetime.fromisoformat(board.get("replay")["finished_at"]).timestamp() + autopilot.SETTLE_SECONDS + 1
     pilot.tick()
+    assert dict(queued(board, "ops")).keys() == {"topup"}  # real data saved: check for new days first
+    finish(board, "topup", added=0)
+    pilot.tick()
     assert queued(board, "batch") == [("batch", {"dataset": "historical"})]
+
+
+def finish(board, job, added=0):
+    board.start(job, "x")
+    board.progress(job, added)
+    board.finish(job, "succeeded", "done")
+
+
+@pytest.fixture
+def real_env(env, tmp_path):
+    s, board, clock = env
+    real = tmp_path / "real.parquet"
+    real.write_bytes(b"x")
+    s = replace(s, data=replace(s.data, historical_path=real))
+    clock["t"] = datetime.now(timezone.utc).timestamp()  # job timestamps are real, so the clock must be too
+    pilot = Autopilot(board, s, repo=Repo(symbols=["AAPL"]), store=Store({s.company.lake_key, LATEST_MANIFEST}),
+                      clock=lambda: clock["t"])
+    return pilot, board, clock
+
+
+def test_topup_checks_again_only_after_the_interval(real_env):
+    pilot, board, clock = real_env
+    pilot.tick()
+    assert dict(queued(board, "ops")).keys() == {"topup"}
+    finish(board, "topup", added=0)
+    clock["t"] += autopilot.TOPUP_SECONDS - 60
+    pilot.tick()
+    assert queued(board, "ops") == []
+    clock["t"] += 120
+    pilot.tick()
+    assert dict(queued(board, "ops")).keys() == {"topup"}
+
+
+def test_topup_waits_for_a_running_replay(real_env):
+    pilot, board, clock = real_env
+    board.submit("replay", {"dataset": "historical"})
+    queued(board, "ops")
+    pilot.tick()
+    assert queued(board, "ops") == []
+
+
+def test_batch_runs_after_a_topup_with_new_bars_but_not_after_an_empty_one(real_env):
+    pilot, board, clock = real_env
+    pilot.tick()
+    queued(board, "ops")
+    finish(board, "topup", added=10)
+    clock["t"] = datetime.fromisoformat(board.get("topup")["finished_at"]).timestamp() + autopilot.SETTLE_SECONDS + 1
+    pilot.tick()
+    assert queued(board, "batch") == [("batch", {"dataset": "historical"})]
+    finish(board, "batch")
+    clock["t"] += autopilot.TOPUP_SECONDS
+    pilot.tick()
+    assert dict(queued(board, "ops")).keys() == {"topup"}
+    finish(board, "topup", added=0)  # nothing new: the previous data version must not trigger another run
+    clock["t"] += 60
+    pilot.tick()
+    assert queued(board, "batch") == []
+
+
+def test_failed_topup_is_retried_after_the_retry_gap_not_the_topup_interval(real_env):
+    pilot, board, clock = real_env
+    pilot.tick()
+    queued(board, "ops")
+    board.start("topup", "x")
+    board.finish("topup", "failed", "Yahoo glitch")
+    clock["t"] += autopilot.RETRY_SECONDS + 1
+    pilot.tick()
+    assert dict(queued(board, "ops")).keys() == {"topup"}
